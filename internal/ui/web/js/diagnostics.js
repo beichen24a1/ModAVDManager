@@ -515,7 +515,7 @@ export function createExportPanel() {
     }
   };
   // Preselect recently booted instances along with running ones.
-  api.get('/api/diag/recent-instances').then((result) => {
+  api.get('/api/diag/recent-instances?estimate=0').then((result) => {
     recent = new Set(result.instances);
   }).catch(() => { recent = new Set(); }).finally(render);
   render();

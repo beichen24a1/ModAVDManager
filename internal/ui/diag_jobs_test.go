@@ -4,6 +4,7 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -248,5 +249,10 @@ func TestRecentInstancesUseLaunchTime(t *testing.T) {
 	expect(t, h.do("GET", url, nil), http.StatusOK, &res)
 	if res.Sizes["2"] != 5 || res.Shared == nil {
 		t.Errorf("size estimate: %v, shared %v", res.Sizes, res.Shared)
+	}
+	var namesOnly map[string]json.RawMessage
+	expect(t, h.do("GET", url+"?estimate=0", nil), http.StatusOK, &namesOnly)
+	if len(namesOnly) != 1 || string(namesOnly["instances"]) != `[1,2,6]` {
+		t.Errorf("recent boots without estimate: %s", namesOnly)
 	}
 }

@@ -27,7 +27,7 @@ const (
 
 var bootLogName = regexp.MustCompile(`^mas_([0-9])-([0-9]{8}-[0-9]{6})((?:-[0-9]+)?\.log|-bootfail)$`)
 
-func (s *server) handleRecentInstances(w http.ResponseWriter, _ *http.Request) {
+func (s *server) handleRecentInstances(w http.ResponseWriter, r *http.Request) {
 	dir := s.root.LogsDir()
 	entries, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -55,12 +55,15 @@ func (s *server) handleRecentInstances(w http.ResponseWriter, _ *http.Request) {
 			indices = append(indices, i)
 		}
 	}
-	// with the rough size of each instance's part and of the shared part, for the estimate shown while ticking
-	// (ModAVD/ModAVD#316)
-	writeJSON(w, http.StatusOK, struct {
+	result := struct {
 		Instances []int `json:"instances"`
-		report.SizeEstimate
-	}{indices, report.EstimateSizes(s.root)})
+		*report.SizeEstimate
+	}{Instances: indices}
+	if r.URL.Query().Get("estimate") != "0" {
+		estimate := report.EstimateSizes(s.root)
+		result.SizeEstimate = &estimate
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 // handleLog is GET /api/instances/{i}/log?kind=emulator|logcat&lines=N: the end of the newest log of that kind.

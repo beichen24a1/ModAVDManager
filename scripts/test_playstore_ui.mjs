@@ -584,7 +584,7 @@ test('新建 has no Google Play Store choice and never sends play_store', async 
 
 test('a package over 25 MB says to tick fewer instances or drop mas and crash', async () => {
   for (const [bytes, warned] of [[30 * 2 ** 20, true], [25 * 2 ** 20, false], [undefined, false]]) {
-    const d = await diagnostics({ get: path => path === '/api/diag/recent-instances' ? { instances: [], sizes: {}, shared_bytes: 0 } : undefined });
+    const d = await diagnostics({ get: path => path === '/api/diag/recent-instances?estimate=0' ? { instances: [] } : undefined });
     const zipSize = bytes == null ? undefined : `${bytes / 2 ** 20} MB`;
     d.S.jobs.set('c1', { id: 'c1', kind: 'collect-info', index: -1, state: 'done', created_at: '',
       result: { zip_path: 'X\\a.zip', zip_bytes: bytes, zip_size: zipSize, privacy_note: 'note' } });
@@ -610,7 +610,7 @@ const INSTANCES = [
 ];
 
 async function exportPanel(instances = INSTANCES, S = {}) {
-  const d = await diagnostics({ get: path => path === '/api/diag/recent-instances' ? { instances: [], sizes: {}, shared_bytes: 0 } : undefined });
+  const d = await diagnostics({ get: path => path === '/api/diag/recent-instances?estimate=0' ? { instances: [] } : undefined });
   d.S.list = { instances };
   Object.assign(d.S, S);
   const panel = d.D.createExportPanel();
@@ -686,12 +686,16 @@ test('opening and closing the list does not change what is ticked, and aria-expa
   assert.equal(p.line(), '明日方舟、emu-3');
 });
 
-test('the export picker changes its selection summary without displaying a pre-compression estimate', async () => {
-  const d = await diagnostics({ get: path => path === '/api/diag/recent-instances'
-    ? { instances: [], sizes: { 0: 3 * 2 ** 20, 1: 5 * 2 ** 20 }, shared_bytes: 2 * 2 ** 20, limit_bytes: 0 } : undefined });
-  d.S.list = { instances: INSTANCES.slice(0, 2) };
+test('the export picker loads recent instances without a size estimate', async () => {
+  const requests = [];
+  const d = await diagnostics({ get: path => {
+    requests.push(path);
+    if (path === '/api/diag/recent-instances?estimate=0') return { instances: [1] };
+  } });
+  d.S.list = { instances: [INSTANCES[0], { ...INSTANCES[1], running: false }] };
   const panel = d.D.createExportPanel();
   await turns();
+  assert.deepEqual(requests, ['/api/diag/recent-instances?estimate=0']);
   assert.doesNotMatch(panel.body.textContent, /勾选要导出的实例|即使不选实例/);
   assert.doesNotMatch(panel.body.textContent, /预计约|压缩前/);
   assert.match(panel.body.textContent, /全部 2 台/);
@@ -704,7 +708,7 @@ test('the export picker changes its selection summary without displaying a pre-c
 });
 
 test('without a readable instance list the panel says so and shows no list', async () => {
-  const d = await diagnostics({ get: path => path === '/api/diag/recent-instances' ? { instances: [], sizes: {}, shared_bytes: 0 } : undefined });
+  const d = await diagnostics({ get: path => path === '/api/diag/recent-instances?estimate=0' ? { instances: [] } : undefined });
   d.S.list = null;
   d.S.loadError = new Error('x');
   const panel = d.D.createExportPanel();
